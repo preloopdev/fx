@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -56,12 +57,16 @@ jobs:
       - name: Build immutable seed artifacts
         run: |
           python3 -m scripts.pgso build \
-            --llvm-bin "${{ steps.setup.outputs.llvm-bin }}" \
+            --llvm-bin "${STEPS_SETUP_OUTPUTS_LLVM_BIN}" \
             --output-dir "$RUNNER_TEMP/fx-pgso-seed" \
             --target aarch64-macos \
             --update-channel stable \
-            --bun "${{ steps.setup.outputs.bun-bin }}" \
-            --hyperfine "${{ steps.setup.outputs.hyperfine-bin }}"
+            --bun "${STEPS_SETUP_OUTPUTS_BUN_BIN}" \
+            --hyperfine "${STEPS_SETUP_OUTPUTS_HYPERFINE_BIN}"
+        env:
+          STEPS_SETUP_OUTPUTS_LLVM_BIN: ${{ steps.setup.outputs.llvm-bin }}
+          STEPS_SETUP_OUTPUTS_BUN_BIN: ${{ steps.setup.outputs.bun-bin }}
+          STEPS_SETUP_OUTPUTS_HYPERFINE_BIN: ${{ steps.setup.outputs.hyperfine-bin }}
 
       - name: Plan non-empty shards
         id: plan
@@ -108,6 +113,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -136,11 +142,16 @@ jobs:
         run: |
           python3 -m scripts.pgso.distributed train-shard \
             --seed-dir "$RUNNER_TEMP/fx-pgso-seed" \
-            --output-dir "$RUNNER_TEMP/fx-pgso-training-${{ matrix.id }}" \
-            --shard-id "${{ matrix.id }}" \
-            --scenarios "${{ matrix.scenarios }}" \
-            --llvm-bin "${{ steps.setup.outputs.llvm-bin }}" \
-            --bun "${{ steps.setup.outputs.bun-bin }}"
+            --output-dir "$RUNNER_TEMP/fx-pgso-training-${MATRIX_ID}" \
+            --shard-id "${MATRIX_ID}" \
+            --scenarios "${MATRIX_SCENARIOS}" \
+            --llvm-bin "${STEPS_SETUP_OUTPUTS_LLVM_BIN}" \
+            --bun "${STEPS_SETUP_OUTPUTS_BUN_BIN}"
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          MATRIX_SCENARIOS: ${{ matrix.scenarios }}
+          STEPS_SETUP_OUTPUTS_LLVM_BIN: ${{ steps.setup.outputs.llvm-bin }}
+          STEPS_SETUP_OUTPUTS_BUN_BIN: ${{ steps.setup.outputs.bun-bin }}
 
       - name: Upload training evidence
         if: always()
@@ -164,6 +175,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -195,7 +207,9 @@ jobs:
             --seed-dir "$RUNNER_TEMP/fx-pgso-seed" \
             --shards-dir "$RUNNER_TEMP/fx-pgso-training" \
             --output-dir "$RUNNER_TEMP/fx-pgso-candidate" \
-            --llvm-bin "${{ steps.setup.outputs.llvm-bin }}"
+            --llvm-bin "${STEPS_SETUP_OUTPUTS_LLVM_BIN}"
+        env:
+          STEPS_SETUP_OUTPUTS_LLVM_BIN: ${{ steps.setup.outputs.llvm-bin }}
 
       - name: Upload candidate and build evidence
         if: always()
@@ -241,6 +255,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -269,10 +284,14 @@ jobs:
         run: |
           python3 -m scripts.pgso.distributed behavior-shard \
             --candidate-dir "$RUNNER_TEMP/fx-pgso-candidate" \
-            --output-dir "$RUNNER_TEMP/fx-pgso-behavior-${{ matrix.id }}" \
-            --shard-id "${{ matrix.id }}" \
-            --scenarios "${{ matrix.scenarios }}" \
-            --bun "${{ steps.setup.outputs.bun-bin }}"
+            --output-dir "$RUNNER_TEMP/fx-pgso-behavior-${MATRIX_ID}" \
+            --shard-id "${MATRIX_ID}" \
+            --scenarios "${MATRIX_SCENARIOS}" \
+            --bun "${STEPS_SETUP_OUTPUTS_BUN_BIN}"
+        env:
+          MATRIX_ID: ${{ matrix.id }}
+          MATRIX_SCENARIOS: ${{ matrix.scenarios }}
+          STEPS_SETUP_OUTPUTS_BUN_BIN: ${{ steps.setup.outputs.bun-bin }}
 
       - name: Upload behavior evidence
         if: always()
@@ -301,6 +320,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -324,11 +344,14 @@ jobs:
         run: |
           python3 -m scripts.pgso.distributed measure \
             --kind startup \
-            --name "${{ matrix.name }}" \
+            --name "${MATRIX_NAME}" \
             --candidate-dir "$RUNNER_TEMP/fx-pgso-candidate" \
-            --output-dir "$RUNNER_TEMP/fx-pgso-startup-${{ matrix.name }}" \
-            --hyperfine "${{ steps.setup.outputs.hyperfine-bin }}" \
+            --output-dir "$RUNNER_TEMP/fx-pgso-startup-${MATRIX_NAME}" \
+            --hyperfine "${STEPS_SETUP_OUTPUTS_HYPERFINE_BIN}" \
             --samples 50
+        env:
+          MATRIX_NAME: ${{ matrix.name }}
+          STEPS_SETUP_OUTPUTS_HYPERFINE_BIN: ${{ steps.setup.outputs.hyperfine-bin }}
 
       - name: Upload startup evidence
         if: always()
@@ -356,6 +379,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64
@@ -382,10 +406,12 @@ jobs:
         run: |
           python3 -m scripts.pgso.distributed measure \
             --kind heavy \
-            --name "${{ matrix.name }}" \
+            --name "${MATRIX_NAME}" \
             --candidate-dir "$RUNNER_TEMP/fx-pgso-candidate" \
-            --output-dir "$RUNNER_TEMP/fx-pgso-heavy-${{ matrix.name }}" \
+            --output-dir "$RUNNER_TEMP/fx-pgso-heavy-${MATRIX_NAME}" \
             --samples 50
+        env:
+          MATRIX_NAME: ${{ matrix.name }}
 
       - name: Upload heavy-workload evidence
         if: always()
@@ -409,6 +435,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require native arm64 host
         run: test "$(uname -m)" = arm64

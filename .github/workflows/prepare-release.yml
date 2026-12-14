@@ -25,16 +25,17 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Compute new version
         id: version
         run: |
           CURRENT=$(grep 'pub const version' src/main.zig | head -1 | sed 's/.*"\(.*\)".*/\1/')
           IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-          case "${{ inputs.bump }}" in
+          case "${INPUTS_BUMP}" in
             major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
             minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
             patch) PATCH=$((PATCH + 1)) ;;
@@ -42,7 +43,9 @@ jobs:
           NEW="${MAJOR}.${MINOR}.${PATCH}"
           echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
-          echo "Bumping $CURRENT -> $NEW (${{ inputs.bump }})"
+          echo "Bumping $CURRENT -> $NEW (${INPUTS_BUMP})"
+        env:
+          INPUTS_BUMP: ${{ inputs.bump }}
 
       - name: Collect changes since last tag
         id: changes
@@ -68,9 +71,11 @@ jobs:
       - name: Generate changelog with AI
         env:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          STEPS_VERSION_OUTPUTS_NEW: ${{ steps.version.outputs.new }}
+          STEPS_CHANGES_OUTPUTS_PREV_TAG: ${{ steps.changes.outputs.prev_tag }}
         run: |
-          NEW_VERSION="${{ steps.version.outputs.new }}"
-          PREV_TAG="${{ steps.changes.outputs.prev_tag }}"
+          NEW_VERSION="${STEPS_VERSION_OUTPUTS_NEW}"
+          PREV_TAG="${STEPS_CHANGES_OUTPUTS_PREV_TAG}"
 
           cat > /tmp/system-prompt.txt <<'SYSPROMPT'
           You write changelogs for fx, an open-source AI-powered CLI tool written in Zig.
@@ -201,8 +206,8 @@ jobs:
 
       - name: Update version and changelog
         run: |
-          NEW="${{ steps.version.outputs.new }}"
-          CURRENT="${{ steps.version.outputs.current }}"
+          NEW="${STEPS_VERSION_OUTPUTS_NEW}"
+          CURRENT="${STEPS_VERSION_OUTPUTS_CURRENT}"
 
           sed -i "s/pub const version = \"${CURRENT}\"/pub const version = \"${NEW}\"/" src/main.zig
           sed -i "s|bash -s v${CURRENT}|bash -s v${NEW}|g" README.md
@@ -236,12 +241,16 @@ jobs:
 
           print(f"Changelog updated with {new_version} entry")
           PYEOF
+        env:
+          STEPS_VERSION_OUTPUTS_NEW: ${{ steps.version.outputs.new }}
+          STEPS_VERSION_OUTPUTS_CURRENT: ${{ steps.version.outputs.current }}
 
       - name: Create pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STEPS_VERSION_OUTPUTS_NEW: ${{ steps.version.outputs.new }}
         run: |
-          NEW="${{ steps.version.outputs.new }}"
+          NEW="${STEPS_VERSION_OUTPUTS_NEW}"
           BRANCH="prepare-v${NEW}"
           REF="refs/heads/${BRANCH}"
 
