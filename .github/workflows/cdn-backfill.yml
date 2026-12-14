@@ -27,18 +27,21 @@ jobs:
   backfill:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Resolve versions
         id: versions
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUTS_VERSION: ${{ inputs.version }}
         run: |
-          if [ "${{ inputs.version }}" = "all" ]; then
+          if [ "${INPUTS_VERSION}" = "all" ]; then
             VERSIONS=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | sort -V)
           else
-            gh release view "${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName' >/dev/null
-            VERSIONS="${{ inputs.version }}"
+            gh release view "${INPUTS_VERSION}" --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName' >/dev/null
+            VERSIONS="${INPUTS_VERSION}"
           fi
           echo "Versions to backfill:"
           echo "$VERSIONS"
@@ -52,10 +55,12 @@ jobs:
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
           GH_TOKEN: ${{ github.token }}
+          INPUTS_DRY_RUN: ${{ inputs.dry-run }}
+          STEPS_VERSIONS_OUTPUTS_LIST: ${{ steps.versions.outputs.list }}
         run: |
           set -euo pipefail
 
-          DRY_RUN="${{ inputs.dry-run }}"
+          DRY_RUN="${INPUTS_DRY_RUN}"
           UPLOADED=0
           SKIPPED=0
           FAILED=0
@@ -127,7 +132,7 @@ jobs:
 
             rm -rf "$TMPDIR"
             trap - EXIT
-          done <<< "${{ steps.versions.outputs.list }}"
+          done <<< "${STEPS_VERSIONS_OUTPUTS_LIST}"
 
           echo ""
           echo "--- Summary ---"
@@ -143,8 +148,9 @@ jobs:
         if: inputs.update-latest && inputs.version != 'all' && !inputs.dry-run
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          INPUTS_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ inputs.version }}"
+          VERSION="${INPUTS_VERSION}"
           echo -n "$VERSION" > /tmp/latest.txt
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
             -X PUT "https://blob.vercel-storage.com/${CDN_BASE}/latest.txt" \

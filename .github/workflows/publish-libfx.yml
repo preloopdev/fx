@@ -41,6 +41,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.workflow_run.head_sha }}
+          persist-credentials: false
 
       - name: Resolve channel and version
         id: metadata
@@ -126,6 +127,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.metadata.outputs.sha }}
+          persist-credentials: false
 
       - name: Setup Zig
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
@@ -165,6 +167,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.metadata.outputs.sha }}
+          persist-credentials: false
 
       - name: Setup Zig
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
@@ -178,8 +181,10 @@ jobs:
 
       - name: Build ReleaseSmall WebAssembly surfaces
         run: |
-          zig build -Dwasm-surface=core -Doptimize=ReleaseSmall -Dupdate-channel=${{ needs.metadata.outputs.channel }}
-          zig build -Dwasm-surface=term -Doptimize=ReleaseSmall -Dupdate-channel=${{ needs.metadata.outputs.channel }}
+          zig build -Dwasm-surface=core -Doptimize=ReleaseSmall -Dupdate-channel=${NEEDS_METADATA_OUTPUTS_CHANNEL}
+          zig build -Dwasm-surface=term -Doptimize=ReleaseSmall -Dupdate-channel=${NEEDS_METADATA_OUTPUTS_CHANNEL}
+        env:
+          NEEDS_METADATA_OUTPUTS_CHANNEL: ${{ needs.metadata.outputs.channel }}
 
       - name: Install terminal test dependencies
         run: npm ci --prefix sdk/node
@@ -208,6 +213,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ needs.metadata.outputs.sha }}
+          persist-credentials: false
 
       - name: Setup Node for npm trusted publishing
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
